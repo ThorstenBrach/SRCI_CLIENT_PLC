@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [V1.5.8.0] - unreleased
+
+Developed in the library folder of SRCI_PLC_DEV and in SRCI_PY (source patches, tests against the SDK
+simulator SDK-LOOP-069 ... 085); TcUnit tests SDK-LOOP-070/074/075/079/080 in SRCI_PLC_DEV.
+
+### Changed (behaviour - please check your programs)
+ - ST-FIX F188: motion commands start with ConfigMode SAME (shoulder, elbow, wrist; '1: No change (default)', table 6-265) and TurnMode FREE ('2: Free (default)'); before 0 = Use config / Use TurnNumber. Set both explicitly if your program relied on the old start values (ThorstenBrach/SRCI_CLIENT_PY_DEV#13).
+ - ST-FIX F189: a change of ProcessingMode / SequenceFlag while a command runs is reported (spec 5.5.12): CONTINUOUS / trigger modes InfoID 16#6650 (not applied), a new rising edge of Execute WarningID 16#7606 / 16#7607 or InfoID 16#6651 / 16#6652; a command executed once (also motion commands with SequenceFlag) ends with error 16#8609. DEACTIVATE + new edge ends a command as before (ThorstenBrach/SRCI_CLIENT_PY_DEV#4, ThorstenBrach/SRCI_CLIENT_PY_DEV#5, ThorstenBrach/SRCI_CLIENT_PY_DEV#6).
+ - ST-FIX F190: a command that runs while the RobotTask resets the active command register (disable, re-initialization) ends at once with 16#8617 'AxesGroup cleared during execution' instead of 16#8612 or the command timeout (ThorstenBrach/SRCI_CLIENT_PY_DEV#9).
+ - ST-FIX F191: more than 15 stopping commands (GroupStop, GroupInterrupt) within one cycle are a fatal error 16#9001: the RobotTask sends the telegram control CLIENT_ERROR to the RC and must be enabled again (spec 5.6.6.2); before, the half byte FastStop wrapped and the RC saw no stop (ThorstenBrach/SRCI_CLIENT_PY_DEV#12, ThorstenBrach/SRCI_CLIENT_PY_DEV#9).
+ - ST-FIX F192: ToolNo / FrameNo / LoadNo of the commands are checked against the RC only (HighestToolIndex ...), not against TOOL_MAX / FRAME_MAX / LOAD_MAX of the PLC; 16#8413 / 16#8415 mean 'not available on RC'. The data set blocks (Read/Write Tool/Frame/Load data) keep the PLC limit (ThorstenBrach/SRCI_CLIENT_PY_DEV#10).
+ - ST-FIX F193: the telegram state 173 of the RC (connection lost) is reported as ERR_CONNECTION_LOST 16#8AAD (table 7-2) instead of 16#00AD (ThorstenBrach/SRCI_CLIENT_PY_DEV#14).
+ - ST-FIX F195: 'invalid state of the robot (more than 1 CMD active)': two active commands of one sequence while the RA is not blending give warning 16#7051, more than two the error 16#8009 of the RobotTask (ThorstenBrach/SRCI_CLIENT_PY_DEV#9).
+
+### Fixed
+ - ST-FIX F184: WorkAreas not starting at index 0 report 16#7027 (was 16#7015 of the frame data); LoadData not starting at 0 report 16#7021 (ThorstenBrach/SRCI_INTERNAL#38).
+ - ST-FIX F185: ToolData[0] (flange) and FrameData[0] (world) are Available once the RobotTask is initialized; commands with tool 0 / frame 0 were rejected by programs that check Available (ThorstenBrach/SRCI_INTERNAL#39).
+ - ST-FIX F186: ReadActualPositionCyclic with ReadCartesianPositionExt / ReadJointPositionExt only reads the position as well and reports InfoID 16#6002 / 16#6003 (spec 6.1.6.2, rest of F124 / F137) (ThorstenBrach/SRCI_CLIENT_PY_DEV#2).
+ - ST-FIX F187: byte 23 of ExchangeConfiguration is a bit field: new outputs SafeReferencingRequired / SafeReferencingRequiredSoon (ExchangeConfiguration, AxesGroup parameter, UserData of the RobotTask, spec V1.5.6); before, the byte was read as BOOL and these bits set ConstantVelocitySupported (ThorstenBrach/SRCI_CLIENT_PY_DEV#3).
+ - ST-FIX F194: a data set enabled for synchronization that the RC does not support does not make the RobotTask Synchronized (spec 5.6.7.1, rest of F24; the rest of F20 is documented in docs/ST_FINDINGS.md) (ThorstenBrach/SRCI_CLIENT_PY_DEV#7).
+ - ST-FIX F196: optional cyclic data that leave no room for a telegram sequence (e.g. all four positions in 128 bytes) give 16#80A6 at the start-up; before, the start-up waited without an error. Both bits of a position (e.g. UseCartesianPosition + UseCartesianPositionExt) work together (ThorstenBrach/SRCI_CLIENT_PY_DEV#2).
+
 ## [V1.5.7.0] - 2026-11-15
 
 Telegram layout of two safety functions checked against the structures of the SRCI SDK (all CMD/RSP
