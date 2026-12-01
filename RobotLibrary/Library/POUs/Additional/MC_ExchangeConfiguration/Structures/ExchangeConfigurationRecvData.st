@@ -52,8 +52,14 @@ STRUCT
   RAWorkingHours            : UDINT;
   /// Status byte
   StatusByte                : BYTE;
+  /// Status byte 23: bit 0 ConstantVelocitySupported, bit 1 SafeReferencingRequired, bit 2 SafeReferencingRequiredSoon. ST-FIX F187
+  StatusByte2               : BYTE;
   /// Cyclic dynamics status bit ConstantVelocity is supported by RC (see chapter 5.5.3.2)
   ConstantVelocitySupported : BOOL;
+  /// Signals that a safe referencing is required (see chapter 6.5.39). ST-FIX F187
+  SafeReferencingRequired   : BOOL;
+  /// Signals that a safe referencing is required soon (see chapter 6.5.39). ST-FIX F187
+  SafeReferencingRequiredSoon: BOOL;
   /// Total system hours of an RA connected to the RC. Must not be modifiable by the user.
   /// •  0: Invalid
   /// • >1: Total system hours

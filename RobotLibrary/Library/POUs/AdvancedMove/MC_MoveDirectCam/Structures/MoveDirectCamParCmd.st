@@ -68,9 +68,9 @@ STRUCT
   /// Error is sent by the RC if the time cannot be kept
   MoveTime           : TIME;
   /// Defines the usage of the config byte inside the position according to Table 6-552
-  ConfigMode         : ArmConfigParameter;
+  ConfigMode         : ArmConfigParameter := (Shoulder := ArmConfigShoulder.SAME, Elbow := ArmConfigElbow.SAME, Wrist := ArmConfigWrist.SAME); // ST-FIX F188: spec table 6-265 '1: No change (default)'
   /// Defines the usage of the TurnNumber byte inside the position.
-  TurnMode           : TurnMode;
+  TurnMode           : TurnMode := TurnModeEnum.FREE; // ST-FIX F188: spec '2: Free (default)'; alias TurnModeEnum because the member has the name of the type
   /// Specifies the desired byte address that shall be written
   Index              : USINT;
   /// Specifies which output may be written

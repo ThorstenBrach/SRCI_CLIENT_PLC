@@ -575,8 +575,7 @@ END_VAR
   // Check ParCmd.ToolNo valid ? 
   IF (( ParCmd.ToolNo <   0                                                ) OR   
       ( ParCmd.ToolNo > 254                                                ) OR
-      ( ParCmd.ToolNo > AxesGroup.State.ConfigurationData.HighestToolIndex ) OR
-      ( ParCmd.ToolNo > AxesGroup.State.UnifiedToolIndex                   ))    
+      ( ParCmd.ToolNo > AxesGroup.State.ConfigurationData.HighestToolIndex )) // ST-FIX F192: not limited by the PLC arrays (ToolNo available on the RC)    
   THEN
     // Parameter not valid
     CheckParameterValid := FALSE;
@@ -603,8 +602,7 @@ END_VAR
   // Check ParCmd.FrameNo valid ? 
   IF (( ParCmd.FrameNo <   0                                                 ) OR   
       ( ParCmd.FrameNo > 254                                                 ) OR
-      ( ParCmd.FrameNo > AxesGroup.State.ConfigurationData.HighestFrameIndex ) OR
-      ( ParCmd.FrameNo > AxesGroup.State.UnifiedFrameIndex                   ))         
+      ( ParCmd.FrameNo > AxesGroup.State.ConfigurationData.HighestFrameIndex )) // ST-FIX F192: not limited by the PLC arrays (FrameNo available on the RC)         
   THEN
     // Parameter not valid
     CheckParameterValid := FALSE;
@@ -1900,6 +1898,10 @@ VAR_IN_OUT
 END_VAR
 
   // call base implementation
+  // ST-FIX F189: execution context of the command for the check in the base (spec 5.5.12)
+  _ctxUsed                 := TRUE;
+  _ctxActualProcessingMode := ProcessingModeEnum.BUFFERED;
+  _ctxActualSequenceFlag   := SequenceFlag;
   SUPER^.OnExecRun(AxesGroup := AxesGroup);
   
   CASE _stepCmd OF

@@ -66,6 +66,10 @@ STRUCT
   DecceleratingSupported    : BOOL;
   /// Cyclic dynamics status bit ConstantVelocity is supported by RC (see chapter 5.5.3.2)
   ConstantVelocitySupported : BOOL;
+  /// Signals that a safe referencing is required (see chapter 6.5.39). ST-FIX F187
+  SafeReferencingRequired   : BOOL;
+  /// Signals that a safe referencing is required soon (see chapter 6.5.39). ST-FIX F187
+  SafeReferencingRequiredSoon: BOOL;
   /// Total system hours of an RA connected to the RC. Must not be modifiable by the user.
   /// •  0: Invalid
   /// • >1: Total system hours

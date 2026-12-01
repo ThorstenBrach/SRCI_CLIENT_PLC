@@ -74,14 +74,14 @@ STRUCT
   /// Parameter to describe how the orientation axes (RX, RY, RZ) will be interpolated during the movement
   OriMode            : OriMode;
   /// Defines the usage of the config byte inside the position according to Table 6-450
-  ConfigMode         : ArmConfigParameter;
+  ConfigMode         : ArmConfigParameter := (Shoulder := ArmConfigShoulder.SAME, Elbow := ArmConfigElbow.SAME, Wrist := ArmConfigWrist.SAME); // ST-FIX F188: spec table 6-265 '1: No change (default)'
   /// Parameter which determines the transition behavior at the end of the movement to be sent to the next command. 
   /// The user can choose a transition type between exact stop and different blend possibilities
   BlendingMode       : BlendingMode;
   /// Additional parameter for the blending mode, to define i.e. velocity limit (%) or blending radius
   BlendingParameter  : ARRAY [0..1] OF REAL := [10,0];  
   /// Defines the usage of the TurnNumber byte inside the position.
-  TurnMode           : TurnMode;
+  TurnMode           : TurnMode := TurnModeEnum.FREE; // ST-FIX F188: spec '2: Free (default)'; alias TurnModeEnum because the member has the name of the type
   /// Factor by which VelocityRate is multiplied to define the velocity for the linear segments of the motion. Always positive.
   /// • 0: use the minimal velocity
   /// • 1: use the velocity set with VelocityRate

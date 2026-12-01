@@ -625,6 +625,10 @@ VAR_IN_OUT
 END_VAR
 
   // call base implementation
+  // ST-FIX F189: execution context of the command for the check in the base (spec 5.5.12)
+  _ctxUsed                 := TRUE;
+  _ctxActualProcessingMode := ProcessingMode;
+  _ctxActualSequenceFlag   := SequenceFlag;
   SUPER^.OnExecRun(AxesGroup := AxesGroup);
   
   CASE _stepCmd OF

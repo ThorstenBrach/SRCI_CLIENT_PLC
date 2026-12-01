@@ -62,6 +62,26 @@ VAR CONSTANT
   /// bitmask to mask the priority out of the halfbyte
   PRIORITY_BIT_MASK    : BYTE := 2#000_1111;   
 END_VAR
+VAR_OUTPUT
+  /// ST-FIX F195: active commands of the primary sequence
+  ActivePrimaryCmds   : DINT;
+  /// ST-FIX F195: active commands of the secondary sequence
+  ActiveSecondaryCmds : DINT;
+END_VAR
+VAR
+  /// ST-FIX F195: loop index for the active commands
+  _seqIdx      : DINT;
+  /// ST-FIX F195: execution mode of the command of the entry
+  _seqExecMode : ExecutionMode;
+  /// ST-FIX F195: state of the response of the entry
+  _seqState    : CmdMessageState;
+END_VAR
+VAR
+  /// ST-FIX F190: loop index of the reset
+  _clrIdx : DINT;
+  /// ST-FIX F190: error response 16#8617 for the commands still processed at the reset
+  _clrRsp : AxesGroupAcyclicAcrEntryRspBuffer;
+END_VAR
 
   ManageRegister();
   
@@ -399,6 +419,26 @@ END_VAR
                            Para3       :=  DINT_TO_STRING(RegisterSize),
                            Para4       :=  REAL_TO_STRING(CurrentAcrUsagePercent));  
   END_IF
+  
+  // ST-FIX F195: active commands of the primary and the secondary sequence (RobotTask: 16#7051 / 16#8009)
+  ActivePrimaryCmds := 0;
+  ActiveSecondaryCmds := 0;
+  FOR _seqIdx := 1 TO RegisterSize
+  DO
+    _seqState := GetHalfeByteLo( Value := Register[_seqIdx].Response[ACTIVE_CMD].Payload[0] );
+    IF ( Register[_seqIdx].State = ActiveCommandRegisterState.IS_PROCESSING ) AND
+       ( _seqState = CmdMessageState.ACTIVE )
+    THEN
+      _seqExecMode := GetHalfeByteLo( Value := Register[_seqIdx].Command[ACTIVE_CMD].Payload[2] );
+      IF ( _seqExecMode = ExecutionMode.SEQUENCE_PRIMARY ) OR ( _seqExecMode = ExecutionMode.SEQUENCE_ABORT_OTHERS_PRIMARY )
+      THEN
+        ActivePrimaryCmds := ActivePrimaryCmds + 1;
+      ELSIF ( _seqExecMode = ExecutionMode.SEQUENCE_SECONDARY ) OR ( _seqExecMode = ExecutionMode.SEQUENCE_ABORT_OTHERS_SECONDARY )
+      THEN
+        ActiveSecondaryCmds := ActiveSecondaryCmds + 1;
+      END_IF
+    END_IF
+  END_FOR
 
 END_METHOD
 
@@ -572,6 +612,24 @@ END_METHOD
 
 METHOD PUBLIC Reset
 
+  // ST-FIX F190: commands still processed end with 16#8617 'AxesGroup cleared during execution' (table 7-1),
+  // given to the block like an error response of the RC (state ERROR, severity ERROR)
+  FOR _clrIdx := 1 TO RegisterSize
+  DO
+    IF ( Register[_clrIdx].State = ActiveCommandRegisterState.IS_PROCESSING ) AND
+       ( Register[_clrIdx].pCommandFB <> 0 )
+    THEN
+      SysDepMemSet( ADR(_clrRsp), 0, SIZEOF(_clrRsp));
+      // ParSeq of the command, state ERROR (15)
+      _clrRsp.Payload[0] := CombineHalfBytes( HalfByteHi := GetHalfeByteHi( Value := Register[_clrIdx].Command[ACTIVE_CMD].Payload[3] ), HalfByteLo := 15 );
+      // severity ERROR (28), AlarmMessageCode 16#8617
+      _clrRsp.Payload[1] := 28;
+      _clrRsp.Payload[2] := 16#86;
+      _clrRsp.Payload[3] := 16#17;
+      _clrRsp.PayloadLen := 4;
+      Register[_clrIdx].pCommandFB^.CallBack( RspData := _clrRsp, Timestamp := SystemTime );
+    END_IF
+  END_FOR
   SysDepMemSet( ADR(Register), 0, SIZEOF(Register));              
   
   CurrentAcrUsageCount   := 0;

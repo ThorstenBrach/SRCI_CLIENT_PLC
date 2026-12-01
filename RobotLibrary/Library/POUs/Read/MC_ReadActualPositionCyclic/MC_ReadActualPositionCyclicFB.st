@@ -35,6 +35,10 @@ VAR
   /// internal copy of command parameter 
  _parCmd   : ReadActualPositionCyclicParCmd;
 END_VAR
+VAR
+  /// ST-FIX F186: copy of the input ParCmd (_parCmd can have the base position added)
+  _parCmdInput : ReadActualPositionCyclicParCmd;
+END_VAR
 
   SUPER^(AxesGroup := AxesGroup);
 
@@ -69,7 +73,7 @@ END_VAR
   END_IF
   
   // compare memory 
-  _parameterChanged := ( SysDepMemCmp(pData1 := ADR(ParCmd), pData2 := ADR(_parCmd), DataLen := SIZEOF(ParCmd)) <> RobotLibraryConstants.OK );
+  _parameterChanged := ( SysDepMemCmp(pData1 := ADR(ParCmd), pData2 := ADR(_parCmdInput), DataLen := SIZEOF(ParCmd)) <> RobotLibraryConstants.OK );
   
   // check parameter valid ?
   _parameterValid   := CheckParameterValid( AxesGroup := AxesGroup );
@@ -94,6 +98,19 @@ END_VAR
     Enabled := FALSE;
     // update internal copy of parameters 
    _parCmd := ParCmd;
+    // ST-FIX F186: the extended position cannot be read without the position -> the position is read
+    // as well (spec 6.1.6.2; InfoID 16#6002 / 16#6003 as for the RobotTask, table 7-4 has no WarningID)
+    _parCmdInput := ParCmd;
+    IF ( _parCmd.ReadCartesianPositionExt ) AND ( NOT _parCmd.ReadCartesianPosition )
+    THEN
+      _parCmd.ReadCartesianPosition := TRUE;
+      SetInfo( InfoID := RobotLibraryInfoIdEnum.INFO_RECV_EXT_CART_POS_NOT_USABLE_WITH_RECV_CART_POS, Overwrite := TRUE );
+    END_IF
+    IF ( _parCmd.ReadJointPositionExt ) AND ( NOT _parCmd.ReadJointPosition )
+    THEN
+      _parCmd.ReadJointPosition := TRUE;
+      SetInfo( InfoID := RobotLibraryInfoIdEnum.INFO_RECV_EXT_JOINT_POS_NOT_USABLE_WITH_RECV_JOINT_POS, Overwrite := TRUE );
+    END_IF
     // update tool number 
     AxesGroup.Cyclic.PlcToRob.ToolNo  := _parCmd.ToolNo;
     // update frame number 
@@ -152,8 +169,7 @@ END_VAR
   // Check ParCmd.ToolNo valid ? 
   IF (( ParCmd.ToolNo <  -1                                                ) OR  
       ( ParCmd.ToolNo > 254                                                ) OR 
-      ( ParCmd.ToolNo > AxesGroup.State.ConfigurationData.HighestToolIndex ) OR
-      ( ParCmd.ToolNo > AxesGroup.State.UnifiedToolIndex                   ))
+      ( ParCmd.ToolNo > AxesGroup.State.ConfigurationData.HighestToolIndex )) // ST-FIX F192: not limited by the PLC arrays (ToolNo available on the RC)
   THEN
     // Parameter not valid
     CheckParameterValid := FALSE;
@@ -180,8 +196,7 @@ END_VAR
   // Check ParCmd.FrameNo valid ? 
   IF (( ParCmd.FrameNo <  -1                                                 ) OR  
       ( ParCmd.FrameNo > 254                                                 ) OR
-      ( ParCmd.FrameNo > AxesGroup.State.ConfigurationData.HighestFrameIndex ) OR
-      ( ParCmd.FrameNo > AxesGroup.State.UnifiedFrameIndex                   ))         
+      ( ParCmd.FrameNo > AxesGroup.State.ConfigurationData.HighestFrameIndex )) // ST-FIX F192: not limited by the PLC arrays (FrameNo available on the RC)         
   THEN
     // Parameter not valid
     CheckParameterValid := FALSE;
@@ -379,6 +394,19 @@ END_VAR
              SysDepMemSet(pDest := ADR(OutCmd), Value := 0, DataLen := SIZEOF(OutCmd));         
              // apply command parameter
             _parCmd := ParCmd;
+             // ST-FIX F186: the extended position cannot be read without the position -> the position is read
+             // as well (spec 6.1.6.2; InfoID 16#6002 / 16#6003 as for the RobotTask, table 7-4 has no WarningID)
+             _parCmdInput := ParCmd;
+             IF ( _parCmd.ReadCartesianPositionExt ) AND ( NOT _parCmd.ReadCartesianPosition )
+             THEN
+               _parCmd.ReadCartesianPosition := TRUE;
+               SetInfo( InfoID := RobotLibraryInfoIdEnum.INFO_RECV_EXT_CART_POS_NOT_USABLE_WITH_RECV_CART_POS, Overwrite := TRUE );
+             END_IF
+             IF ( _parCmd.ReadJointPositionExt ) AND ( NOT _parCmd.ReadJointPosition )
+             THEN
+               _parCmd.ReadJointPosition := TRUE;
+               SetInfo( InfoID := RobotLibraryInfoIdEnum.INFO_RECV_EXT_JOINT_POS_NOT_USABLE_WITH_RECV_JOINT_POS, Overwrite := TRUE );
+             END_IF
              // set parameter
              AxesGroup.Cyclic.PlcToRob.ToolNo  := _parCmd.ToolNo;
              AxesGroup.Cyclic.PlcToRob.FrameNo := _parCmd.FrameNo;   

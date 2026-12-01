@@ -75,9 +75,9 @@ STRUCT
   /// Parameter to describe how the orientation axes (RX, RY, RZ) will be interpolated during the movement
   OriMode            : OriMode;
   /// Defines the usage of the config byte inside the position according to Table 6-416
-  ConfigMode         : ArmConfigParameter;
+  ConfigMode         : ArmConfigParameter := (Shoulder := ArmConfigShoulder.SAME, Elbow := ArmConfigElbow.SAME, Wrist := ArmConfigWrist.SAME); // ST-FIX F188: spec table 6-265 '1: No change (default)'
   /// Defines the usage of the TurnNumber byte inside the position.
-  TurnMode           : TurnMode;
+  TurnMode           : TurnMode := TurnModeEnum.FREE; // ST-FIX F188: spec '2: Free (default)'; alias TurnModeEnum because the member has the name of the type
   /// Factor by which VelocityRate is multiplied to define the velocity for the first segment of the motion (ST-FIX F176: was 'second', spec 6.3.24). Always positive.
   /// • 0: use the minimal velocity
   /// • 1: use the velocity set with VelocityRate 

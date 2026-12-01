@@ -127,6 +127,10 @@ STRUCT
   RestartInProgress              : BOOL;
   /// Signals that a brake test is required in the defined monitoring time (see chapter 6.5.27).
   BrakeTestRequired              : BOOL;
+  /// Signals that a safe referencing is required (see chapter 6.5.39). ST-FIX F187
+  SafeReferencingRequired        : BOOL;
+  /// Signals that a safe referencing is required soon (see chapter 6.5.39). ST-FIX F187
+  SafeReferencingRequiredSoon    : BOOL;
   /// RA power state. Default: FALSE
   Enabled                        : BOOL;
   /// TRUE, while RA sequence states returns Idle. Default: FALSE

@@ -749,6 +749,8 @@ END_VAR
     OutCmd.AcceleratingSupported     := _response.StatusByte.6;
     OutCmd.DecceleratingSupported    := _response.StatusByte.7;
     OutCmd.ConstantVelocitySupported := _response.ConstantVelocitySupported;
+    OutCmd.SafeReferencingRequired     := _response.SafeReferencingRequired;     // ST-FIX F187
+    OutCmd.SafeReferencingRequiredSoon := _response.SafeReferencingRequiredSoon; // ST-FIX F187
     OutCmd.RCWorkingHours            := _response.RCWorkingHours;      
   END_IF
   
@@ -1262,7 +1264,10 @@ END_VAR
   IF ( ResponseData.IsPayloadRemaining)
   THEN
     // Get Response.ConstantVelocitySupported
-   _response.ConstantVelocitySupported := ResponseData.GetBool();
+   _response.StatusByte2                 := ResponseData.GetByte(); // ST-FIX F187: byte 23 is a bit field
+   _response.ConstantVelocitySupported   := _response.StatusByte2.0;
+   _response.SafeReferencingRequired     := _response.StatusByte2.1;
+   _response.SafeReferencingRequiredSoon := _response.StatusByte2.2;
     // inc parameter counter
    _parameterCnt := _parameterCnt + 1;
   END_IF 
@@ -1592,6 +1597,14 @@ END_VAR
                           MessageCode := 0,
                           MessageText := 'Response.ConstantVelocitySupported = {1}',
                           Para1       :=  BOOL_TO_STRING(_response.ConstantVelocitySupported));
+  // ST-FIX F187: log entries for SafeReferencingRequired / SafeReferencingRequiredSoon (byte 23)
+  CreateLogMessagePara2 ( Timestamp   := Timestamp,
+                          MessageType := MessageType.CMD,
+                          Severity    := Severity.DEBUG,
+                          MessageCode := 0,
+                          MessageText := 'Response.SafeReferencingRequired = {1}, SafeReferencingRequiredSoon = {2}',
+                          Para1       :=  BOOL_TO_STRING(_response.SafeReferencingRequired),
+                          Para2       :=  BOOL_TO_STRING(_response.SafeReferencingRequiredSoon));
   
   
   // Return if no parameter is remaining...

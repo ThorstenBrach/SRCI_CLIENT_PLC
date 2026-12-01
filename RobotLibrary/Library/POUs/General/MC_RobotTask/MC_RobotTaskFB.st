@@ -370,6 +370,14 @@ VAR CONSTANT
   /// ST-FIX F132: number of RobotTask instances whose telegram buffers are checked
   PERIPHERY_ENTRIES : DINT := 16;
 END_VAR
+VAR
+  /// ST-FIX F191: value of the stop counter FastStop in the previous cycle
+  _fastStopSent  : BYTE;
+  /// ST-FIX F191: stopping commands within this cycle
+  _fastStopDelta : BYTE;
+  /// ST-FIX F191: fatal error of the client, the RobotTask must be reinitialized (16#9001)
+  _fatalError    : BOOL;
+END_VAR
 
   // Get array dimension of RobotInData
   ROBOT_IN_DATA_MIN  := LOWER_BOUND  ( RobotInData,1);
@@ -2592,6 +2600,8 @@ END_VAR
     AxesGroup.Parameter.Rob.Parameter.AcceleratingSupported     := _exchangeConfiguration.OutCmd.AcceleratingSupported;
     AxesGroup.Parameter.Rob.Parameter.DecceleratingSupported    := _exchangeConfiguration.OutCmd.DecceleratingSupported;
     AxesGroup.Parameter.Rob.Parameter.ConstantVelocitySupported := _exchangeConfiguration.OutCmd.ConstantVelocitySupported;
+    AxesGroup.Parameter.Rob.Parameter.SafeReferencingRequired     := _exchangeConfiguration.OutCmd.SafeReferencingRequired;     // ST-FIX F187
+    AxesGroup.Parameter.Rob.Parameter.SafeReferencingRequiredSoon := _exchangeConfiguration.OutCmd.SafeReferencingRequiredSoon; // ST-FIX F187
     AxesGroup.Parameter.Rob.Parameter.RCWorkingHours            := _exchangeConfiguration.OutCmd.RCWorkingHours;
   ELSIF ( _stepCmd > 0 )
   THEN
@@ -3030,6 +3040,23 @@ VAR
  _InSyncReferenceDynamicOk : BOOL;
 END_VAR
 
+  // ST-FIX F185: index 0 of tools and frames is fixed on the RC (flange / world, see F21) and is never
+  // synchronized -> available as soon as the RobotTask is initialized or synchronized
+  IF (( AxesGroup.State.Initialized  ) OR
+      ( AxesGroup.State.Synchronized ))
+  THEN
+    // set tool available
+    IF ( LOWER_BOUND(ToolData, 1) = 0 )
+    THEN
+      ToolData[0].Available := TRUE;
+    END_IF
+    // set frame available
+    IF ( LOWER_BOUND(FrameData, 1) = 0 )
+    THEN
+      FrameData[0].Available := TRUE;
+    END_IF
+  END_IF
+  
   HandleSyncToolData              ( AxesGroup := AxesGroup, ToolData          := ToolData);
   HandleSyncFrameData             ( AxesGroup := AxesGroup, FrameData         := FrameData);
   HandleSyncLoadData              ( AxesGroup := AxesGroup, LoadData          := LoadData);
@@ -3041,13 +3068,20 @@ END_VAR
   
   
   // check any synchronisation activated ?
-  _dataEnableSyncAny :=        ((     AxesGroup.State.DataEnableSync.EnableSyncFrame             )  OR
-                                (     AxesGroup.State.DataEnableSync.EnableSyncTool              )  OR
-                                (     AxesGroup.State.DataEnableSync.EnableSyncLoad              )  OR
-                                (     AxesGroup.State.DataEnableSync.EnableSyncWorkArea          )  OR
-                                (     AxesGroup.State.DataEnableSync.EnableSyncSWLimits          )  OR
-                                (     AxesGroup.State.DataEnableSync.EnableSyncDefaultDynamics   )  OR
-                                (     AxesGroup.State.DataEnableSync.EnableSyncReferenceDynamics ));
+  _dataEnableSyncAny := ( ( AxesGroup.State.DataEnableSync.EnableSyncFrame ) AND
+                            ( AxesGroup.State.RobotData.RCSupportedFunctions.ReadFrameData AND AxesGroup.State.RobotData.RCSupportedFunctions.WriteFrameData ) ) OR
+                          ( ( AxesGroup.State.DataEnableSync.EnableSyncTool ) AND
+                            ( AxesGroup.State.RobotData.RCSupportedFunctions.ReadToolData AND AxesGroup.State.RobotData.RCSupportedFunctions.WriteToolData ) ) OR
+                          ( ( AxesGroup.State.DataEnableSync.EnableSyncLoad ) AND
+                            ( AxesGroup.State.RobotData.RCSupportedFunctions.ReadLoadData AND AxesGroup.State.RobotData.RCSupportedFunctions.WriteLoadData ) ) OR
+                          ( ( AxesGroup.State.DataEnableSync.EnableSyncWorkArea ) AND
+                            ( AxesGroup.State.RobotData.RCSupportedFunctions.ReadWorkArea AND AxesGroup.State.RobotData.RCSupportedFunctions.WriteWorkArea ) ) OR
+                          ( ( AxesGroup.State.DataEnableSync.EnableSyncSWLimits ) AND
+                            ( AxesGroup.State.RobotData.RCSupportedFunctions.ReadRobotSWLimits AND AxesGroup.State.RobotData.RCSupportedFunctions.WriteRobotSWLimits ) ) OR
+                          ( ( AxesGroup.State.DataEnableSync.EnableSyncDefaultDynamics ) AND
+                            ( AxesGroup.State.RobotData.RCSupportedFunctions.ReadRobotDefaultDynamics AND AxesGroup.State.RobotData.RCSupportedFunctions.WriteRobotDefaultDynamics ) ) OR
+                          ( ( AxesGroup.State.DataEnableSync.EnableSyncReferenceDynamics ) AND
+                            ( AxesGroup.State.RobotData.RCSupportedFunctions.ReadRobotReferenceDynamics AND AxesGroup.State.RobotData.RCSupportedFunctions.WriteRobotReferenceDynamics ) ); // ST-FIX F194: only data sets the RC supports (spec 5.6.7.1)
                          
   _inSyncFrameOk :=            ((     AxesGroup.State.SyncStatePlc     .InSync.Frame             )  AND 
                                 (     AxesGroup.State.SyncStateRc      .InSync.Frame             )) OR
@@ -8496,6 +8530,8 @@ END_VAR
   UserData.RCSupportedFunctions              := AxesGroup.State.RobotData.RCSupportedFunctions;
                                              
   UserData.BrakeTestRequired                 := AxesGroup.State.ConfigurationData.BrakeTestRequired;
+  UserData.SafeReferencingRequired           := AxesGroup.State.ConfigurationData.SafeReferencingRequired;     // ST-FIX F187
+  UserData.SafeReferencingRequiredSoon       := AxesGroup.State.ConfigurationData.SafeReferencingRequiredSoon; // ST-FIX F187
   UserData.PathAccuracyMode                  := AxesGroup.State.ConfigurationData.PathAccuracyMode;
   UserData.AvoidSingularity                  := AxesGroup.State.ConfigurationData.AvoidSingularity;
   UserData.ConstantVelocitySupported         := AxesGroup.State.ConfigurationData.ConstantVelocitySupported;
@@ -8631,7 +8667,13 @@ END_VAR
     IF (( AxesGroup.Cyclic.RobToPlc.TelegramState >= TelegramState.ERROR_161_TELEGRAM_CONTROL_MISMATCH_TELEGRAM_STATE ) AND
         ( AxesGroup.Cyclic.RobToPlc.TelegramState <= TelegramState.ERROR_173_SERVER_CONNECTION_LOST                   ))
     THEN
-      SetError( ErrorID := AxesGroup.Cyclic.RobToPlc.TelegramState, Overwrite := TRUE );
+      // ST-FIX F193: connection to the communication partner lost (16#8AAD, table 7-2) instead of 16#00AD
+      IF ( AxesGroup.Cyclic.RobToPlc.TelegramState = TelegramState.ERROR_173_SERVER_CONNECTION_LOST )
+      THEN
+        SetError( ErrorID := RobotLibraryErrorIdEnum.ERR_CONNECTION_LOST, Overwrite := TRUE );
+      ELSE
+        SetError( ErrorID := AxesGroup.Cyclic.RobToPlc.TelegramState, Overwrite := TRUE );
+      END_IF
       // Create log entry
       CreateLogMessagePara1 ( Timestamp   := SystemTime,
                               MessageType := MessageType.CMD,
@@ -8668,8 +8710,51 @@ END_VAR
   THEN
     SetWarning( WarningID := RobotLibraryWarningIdEnum.WARN_ACR_FREE_ENTRIES_LOW, Overwrite := TRUE);  
   END_IF
+  // ST-FIX F195: invalid state of the robot - more than one command of a sequence is active (table 7-1 /
+  // table 7-4): two while the RA is not blending -> warning 16#7051, more than two -> error 16#8009
+  IF ( AxesGroup.State.Initialized )
+  THEN
+    IF ( MAX( AxesGroup.Acyclic.ActiveCommandRegister.ActivePrimaryCmds,
+              AxesGroup.Acyclic.ActiveCommandRegister.ActiveSecondaryCmds ) > 2 )
+    THEN
+      SetError( ErrorID := RobotLibraryErrorIdEnum.ERR_INVALID_ROBOT_STATE, Overwrite := FALSE );
+      // Create log entry
+      CreateLogMessagePara2 ( Timestamp   := SystemTime,
+                              MessageType := MessageType.CMD,
+                              Severity    := Severity.ERROR,
+                              MessageCode := ErrorID,
+                              MessageText := 'Invalid state of the robot: {1} / {2} commands of the primary / secondary sequence active',
+                              Para1       := DINT_TO_STRING(AxesGroup.Acyclic.ActiveCommandRegister.ActivePrimaryCmds),
+                              Para2       := DINT_TO_STRING(AxesGroup.Acyclic.ActiveCommandRegister.ActiveSecondaryCmds));
+    ELSIF ( MAX( AxesGroup.Acyclic.ActiveCommandRegister.ActivePrimaryCmds,
+                 AxesGroup.Acyclic.ActiveCommandRegister.ActiveSecondaryCmds ) > 1 ) AND
+          ( NOT AxesGroup.Cyclic.RobToPlc.StatusRobotArm.IsBlending )
+    THEN
+      SetWarning( WarningID := RobotLibraryWarningIdEnum.WARN_INVALID_ROBOT_STATE_MULTIPLE_CMDS_ACTIVE, Overwrite := FALSE );
+    END_IF
+  END_IF
   
-  // Check ToolData boundary
+  
+  // ST-FIX F196: the optional cyclic data leave no room for a telegram sequence (sequence header 4 bytes,
+  // fragment header 8 bytes and one byte of payload): 16#80A6 (table 7-2); before, no error and the
+  // start-up waited for ever (the RC accepted the telegram number)
+  IF (( Busy ) OR ( Initialized )) AND
+     (( CalculateSequencePayloadMax( AxesGroup := AxesGroup, Direction := ComDirection.PLC_TO_ROB, Sequence := SequenceFlagEnum.PRIMARY_SEQUENCE ) < 13 ) OR
+      ( CalculateSequencePayloadMax( AxesGroup := AxesGroup, Direction := ComDirection.ROB_TO_PLC, Sequence := SequenceFlagEnum.PRIMARY_SEQUENCE ) < 13 ))
+  THEN
+    IF ( ErrorID <> RobotLibraryErrorIdEnum.ERR_CYCLIC_DATA_TOO_LARGE_0x80A6 )
+    THEN
+      SetError( ErrorID := RobotLibraryErrorIdEnum.ERR_CYCLIC_DATA_TOO_LARGE_0x80A6, Overwrite := FALSE );
+      // Create log entry
+      CreateLogMessage( Timestamp   := SystemTime,
+                        MessageType := MessageType.CMD,
+                        Severity    := Severity.ERROR,
+                        MessageCode := ErrorID,
+                        MessageText := 'The optional cyclic data leave no room for a telegram sequence: increase the telegram length');
+    END_IF
+  END_IF
+  
+    // Check ToolData boundary
   IF ( AxesGroup.SystemData.ToolDataMin  <> 0 )  
   THEN
     SetWarning( WarningID := RobotLibraryWarningIdEnum.WARN_TOOL_DATA_ARRAY_NOT_START_AT_ZERO, Overwrite := FALSE );
@@ -8681,10 +8766,18 @@ END_VAR
     SetWarning( WarningID := RobotLibraryWarningIdEnum.WARN_FRAME_DATA_ARRAY_NOT_START_AT_ZERO, Overwrite := FALSE );
   END_IF
   
+  // Check LoadData boundary
+  // ST-FIX F184: check was missing - LoadData has to start at 0 as well (16#7021, table 7-3)
+  IF ( AxesGroup.SystemData.LoadDataMin <> 0 ) AND ( NOT HasWarning )
+  THEN
+    SetWarning( WarningID := RobotLibraryWarningIdEnum.WARN_LOAD_DATA_ARRAY_NOT_START_AT_ZERO, Overwrite := FALSE );
+  END_IF
+  
   // Check WorkAreas boundary
+  // ST-FIX F184: WarningID of the work areas (16#7027) instead of the frame data (16#7015)
   IF ( AxesGroup.SystemData.WorkAreasMin <> 0 ) AND ( NOT HasWarning )  
   THEN
-    SetWarning( WarningID := RobotLibraryWarningIdEnum.WARN_FRAME_DATA_ARRAY_NOT_START_AT_ZERO, Overwrite := FALSE);
+    SetWarning( WarningID := RobotLibraryWarningIdEnum.WARN_WORK_AREA_ARRAY_NOT_START_AT_ZERO, Overwrite := FALSE);
   END_IF
   
   
@@ -8730,6 +8823,9 @@ END_VAR
            SetTimeout(PT := _timeoutCmd, rTimer := _timerCmd);
            // Reset FastStop       
            AxesGroup.Cyclic.PlcToRob.FastStop := 0;
+             // ST-FIX F191: no fatal error of the previous enable
+             _fastStopSent := 0;
+             _fatalError   := FALSE;
            // Reset Active command register
            AxesGroup.Acyclic.ActiveCommandRegister.Reset();
            // ST-FIX F23: the RC is still initialized from the previous enable (ACR, SEQ/ACK)
@@ -8844,7 +8940,13 @@ END_VAR
            IF (( AxesGroup.Cyclic.RobToPlc.TelegramState >= TelegramState.ERROR_161_TELEGRAM_CONTROL_MISMATCH_TELEGRAM_STATE ) AND // ST-FIX F15
                ( AxesGroup.Cyclic.RobToPlc.TelegramState <= TelegramState.ERROR_173_SERVER_CONNECTION_LOST                   ))
            THEN
-             ErrorID     := AxesGroup.Cyclic.RobToPlc.TelegramState;
+             // ST-FIX F193: connection to the communication partner lost (16#8AAD, table 7-2)
+               IF ( AxesGroup.Cyclic.RobToPlc.TelegramState = TelegramState.ERROR_173_SERVER_CONNECTION_LOST )
+               THEN
+                 ErrorID   := RobotLibraryErrorIdEnum.ERR_CONNECTION_LOST;
+               ELSE
+                 ErrorID   := AxesGroup.Cyclic.RobToPlc.TelegramState;
+               END_IF
              ErrorAddTxt := CONCAT('_stepCmd = ' , DINT_TO_STRING(_stepCmd));
            ELSIF ( _initErrorState <> TelegramState.UNDEFINED ) // ST-FIX F79: error state seen during the initialization
            THEN
@@ -9042,6 +9144,27 @@ END_VAR
     08:  // Update Initialized state
          // ST-FIX F131: Initialized stays TRUE while Synchronized (RI state "Synchronized" includes the
          // initialization); otherwise CheckParameterChanged did not run while synchronized
+         // ST-FIX F191: more than 15 stopping commands (GroupStop, GroupInterrupt) within one cycle: the
+         // half byte FastStop cannot show them to the RC -> fatal error to the RC with the telegram control
+         // CLIENT_ERROR (spec 5.6.6.2, table 5-102), the RobotTask must be reinitialized (16#9001, table 7-2)
+         _fastStopDelta := DINT_TO_BYTE( BYTE_TO_DINT(AxesGroup.Cyclic.PlcToRob.FastStop) - BYTE_TO_DINT(_fastStopSent) );
+         _fastStopSent  := AxesGroup.Cyclic.PlcToRob.FastStop;
+         IF ( _fastStopDelta > 15 ) AND ( NOT _fatalError )
+         THEN
+           _fatalError := TRUE;
+           SetError( ErrorID := RobotLibraryErrorIdEnum.ERR_FATAL_ERROR_REINIT_REQUIRED, Overwrite := TRUE );
+           // Create log entry
+           CreateLogMessagePara1 ( Timestamp   := SystemTime,
+                                   MessageType := MessageType.CMD,
+                                   Severity    := Severity.FATAL_ERROR,
+                                   MessageCode := ErrorID,
+                                   MessageText := '{1} stopping commands within one cycle (max. 15): fatal error, reinitialize the RobotTask',
+                                   Para1       := BYTE_TO_STRING(_fastStopDelta));
+         END_IF
+         IF ( _fatalError )
+         THEN
+           AxesGroup.Cyclic.PlcToRob.Control := ControlHalfByte.CLIENT_ERROR;
+         END_IF
          Initialized := NOT Error;
          // ST-FIX F29: the next line overwrote the error check above
          // Initialized := NOT Synchronized;

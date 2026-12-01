@@ -89,9 +89,9 @@ STRUCT
   /// Parameter to describe how the orientation axes (RX, RY, RZ) will be interpolated during the movement
   OriMode            : OriMode;
   /// Defines the usage of the config byte inside the position according to Table 6-355
-  ConfigMode         : ArmConfigParameter;
+  ConfigMode         : ArmConfigParameter := (Shoulder := ArmConfigShoulder.SAME, Elbow := ArmConfigElbow.SAME, Wrist := ArmConfigWrist.SAME); // ST-FIX F188: spec table 6-265 '1: No change (default)'
   /// Defines the usage of the TurnNumber byte inside the position.
-  TurnMode           : TurnMode;
+  TurnMode           : TurnMode := TurnModeEnum.FREE; // ST-FIX F188: spec '2: Free (default)'; alias TurnModeEnum because the member has the name of the type
   /// Set TRUE to allow manipulation of this move command through superimposing functions.
   /// For more information see chapter 5.5.9.5
   Manipulation       : BOOL;

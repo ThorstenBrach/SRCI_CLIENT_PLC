@@ -181,7 +181,8 @@ END_VAR
   END_IF
   // ST-FIX F61: Error follows ErrorID in the same cycle, and with Error the other state outputs
   // are reset (Busy/Active/Done/CommandAborted exclusive, spec table 5-45)
-  Error := ErrorID <> RobotLibraryConstants.OK;
+  Error := HasError;
+  
   IF ( Error )
   THEN
     OnUpdateStateFlags( State := CmdMessageState.ERROR );
@@ -197,6 +198,14 @@ VAR_INPUT
   Timestamp : SystemTime;
 END_VAR
 
+  // ST-FIX F190: a response for a command the block has already left (Reset after Done / Error, e.g. an
+  // error of the client) is ignored; before, a late response (also 16#8617 of the reset of the register)
+  // set ErrorID of a block that was idle again
+  IF ( _uniqueID = 0 )
+  THEN
+    RETURN;
+  END_IF
+  
   // Create log entry
   CreateLogMessagePara2 ( Timestamp   := Timestamp,
                           MessageType := MessageType.CMD,
@@ -217,7 +226,8 @@ END_VAR
   _responseReceived := TRUE;
   // ST-FIX F61: Error follows ErrorID in the same cycle, and with Error the other state outputs
   // are reset (Busy/Active/Done/CommandAborted exclusive, spec table 5-45)
-  Error := ErrorID <> RobotLibraryConstants.OK;
+  Error := HasError;
+  
   IF ( Error )
   THEN
     OnUpdateStateFlags( State := CmdMessageState.ERROR );
@@ -358,7 +368,7 @@ END_VAR
   WarningIdEnum := WarningId;
   InfoIdEnum    := InfoId;
   
-  Error := ErrorID <> RobotLibraryConstants.OK;
+  Error := HasError;
   
   InternalLogger   := AxesGroup.MessageLog; 
   ExternalLogger   := AxesGroup.MessageLog.ExternalLogger;
@@ -373,6 +383,7 @@ END_VAR
   // ST-FIX F105: the user defined command name belongs into the message text (spec 5.5.11,
   // table 5-47 "[Robot] [Client] [MoveLinAbs] [MoveToP1] [text]")
   _messageSource := MyType;
+  
   IF ( Name <> '' )
   THEN
     _messageSource := CONCAT(MyType, CONCAT(' [', CONCAT(Name, ']')));
