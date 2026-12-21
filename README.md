@@ -7,7 +7,12 @@
 
 # Standard Robot Command Interface (SRCI) – PLC Client Library
 
-![SRCI](https://raw.githubusercontent.com/wiki/ThorstenBrach/SRCI/images/SRCI_Logo_small.png)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/wiki/ThorstenBrach/SRCI/images/SRCI_Wordmark_dark.png">
+    <img src="https://raw.githubusercontent.com/wiki/ThorstenBrach/SRCI/images/SRCI_Wordmark_light.png" width="470" alt="SRCI - Standard Robot Command Interface">
+  </picture>
+</p>
 
 **An open IEC 61131-3 implementation of the SRCI client for PLCs, based on the SRCI specification V1.5.9.**
 
