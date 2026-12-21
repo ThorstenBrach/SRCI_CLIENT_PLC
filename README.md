@@ -7,12 +7,7 @@
 
 # Standard Robot Command Interface (SRCI) – PLC Client Library
 
-<p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/wiki/ThorstenBrach/SRCI/images/SRCI_Wordmark_dark.png">
-    <img src="https://raw.githubusercontent.com/wiki/ThorstenBrach/SRCI/images/SRCI_Wordmark_light.png" width="470" alt="SRCI - Standard Robot Command Interface">
-  </picture>
-</p>
+<img src="https://raw.githubusercontent.com/wiki/ThorstenBrach/SRCI/images/SRCI_Logo.png" align="left" width="170" alt="SRCI">
 
 **An open IEC 61131-3 implementation of the SRCI client for PLCs, based on the SRCI specification V1.5.9.**
 
@@ -21,6 +16,8 @@ controlling industrial and collaborative robots from a PLC. The PLC program uses
 blocks for every robot; the robot controller (RC) implements the server side. This library is the
 PLC side: it handles the communication with the RC and provides the function blocks of the
 specification.
+
+<br clear="all">
 
 > [!TIP]
 > **📖 Documentation: [Project wiki](https://github.com/ThorstenBrach/SRCI/wiki)**
